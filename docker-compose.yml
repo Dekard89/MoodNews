@@ -1,0 +1,62 @@
+services:
+  # 1. Бэкенд на C# (ASP.NET Core)
+  moodnews.api:
+    image: ${DOCKER_REGISTRY-}moodnews
+    build:
+      context: .
+      dockerfile: MoodNews/Dockerfile
+    ports:
+      - "8080:8080" # Открываем порт бэкенда наружу
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__PostgreSQL=Host=postgres_db;Port=5432;Database=moodnews_db;Username=postgres;Password=your_secure_password
+      - Redis__ConnectionString=redis_cache:6379
+    depends_on:
+      postgres_db:
+        condition: service_healthy # Ждем, пока Postgres будет полностью готов принимать подключения
+      redis_cache:
+        condition: service_started
+
+  # 2. База данных PostgreSQL
+  postgres_db:
+    image: postgres:16-alpine
+    container_name: moodnews_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: your_secure_password
+      POSTGRES_DB: moodnews_db
+    ports:
+      - "5432:5432" # Пробрасываем порт, чтобы вы могли подключиться к БД через pgAdmin / DataGrip с ПК
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck: # Проверка здоровья БД для depends_on
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 3. Кэш Redis
+  redis_cache:
+    image: redis:7-alpine
+    container_name: moodnews_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # 4. Фронтенд на Vue.js
+  moodnews.client:
+    image: node:20-alpine
+    container_name: moodnews_vue
+    working_dir: /app
+    volumes:
+      - ./moodnews-client:/app # Предполагается, что папка с Vue проектом называется moodnews-client и лежит в корне решения
+    ports:
+      - "5173:5173" # Стандартный порт Vite / Vue CLI
+    command: sh -c "npm install && npm run dev -- --host" # Автоматически ставит зависимости и запускает сервер разработки
+    depends_on:
+      - moodnews.api
+
+volumes:
+  postgres_data:
+  redis_data:
