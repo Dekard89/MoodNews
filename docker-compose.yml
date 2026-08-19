@@ -23,7 +23,7 @@ services:
     container_name: moodnews_postgres
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: your_secure_password
+      POSTGRES_PASSWORD: postgres
       POSTGRES_DB: moodnews_db
     ports:
       - "5432:5432" # Пробрасываем порт, чтобы вы могли подключиться к БД через pgAdmin / DataGrip с ПК
